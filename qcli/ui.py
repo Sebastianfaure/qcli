@@ -40,21 +40,22 @@ USER_BG = bg(42, 40, 66)        # your message
 USER_FG = rgb(237, 233, 254)
 USER_MARK = rgb(167, 139, 250)
 
-GRADIENT = [(216, 140, 252), (192, 132, 252), (167, 139, 250), (129, 140, 248),
-            (96, 165, 250), (56, 189, 248), (34, 211, 238), (45, 212, 191), (52, 211, 153)]
-
-# A lowercase q: the bowl, a locked core in the middle, and the descender.
-LOGO = [
-    "  ▄██████▄ ██",
-    " ██▀    ▀████",
-    " ██  ▄▄  ▀███",
-    " ██  ██   ███",
-    " ██  ▀▀  ▄███",
-    " ██▄    ▄████",
-    "  ▀██████▀ ██",
-    "           ██▄▄▄",
-    "            ▀▀▀▀",
+# The logo: a terminal chevron, a q, and a cursor under its stem (assets/logo.svg).
+LOGO_CHEVRON = rgb(56, 189, 248)
+LOGO_Q = rgb(226, 232, 240)
+LOGO = [  # (chevron part, q part)
+    ("        ", "             "),
+    ("██▄     ", "  ▄██████▄ ██"),
+    (" ▀██▄   ", " ██▀    ▀████"),
+    ("   ▀██▄ ", " ██        ██"),
+    ("   ▄██▀ ", " ██        ██"),
+    (" ▄██▀   ", " ██▄    ▄████"),
+    ("██▀     ", "  ▀██████▀ ██"),
+    ("        ", "           ██"),
+    ("        ", "         ▄▄▄▄▄"),  # the cursor
 ]
+LOGO_WIDTH = 8 + 14
+
 
 _lock = threading.Lock()
 
@@ -70,10 +71,11 @@ def write(s):
 
 
 def banner(info):
-    w = max(len(r) for r in LOGO) + 4
-    for i, row in enumerate(LOGO):
+    for i, (chev, q) in enumerate(LOGO):
         line = info[i] if i < len(info) else ""
-        write(f"{rgb(*GRADIENT[i])}{BOLD}{row.ljust(w)}{RESET}{line}\n")
+        qcolor = LOGO_CHEVRON if i == len(LOGO) - 1 else LOGO_Q
+        art = f"{LOGO_CHEVRON}{BOLD}{chev}{RESET}{qcolor}{BOLD}{q.ljust(LOGO_WIDTH - 8)}{RESET}"
+        write(f"{art}   {line}\n")
     separator()
 
 
