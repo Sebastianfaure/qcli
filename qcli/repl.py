@@ -21,7 +21,7 @@ COMMANDS = {
     "/clear": "forget the conversation",
     "/save": "FILE  save the conversation (JSON, only you can read it)",
     "/load": "FILE  load a saved conversation",
-    "/exit": "quit (or Ctrl-D)",
+    "/exit": "quit (or Ctrl-D, or Ctrl-C twice)",
 }
 
 
@@ -70,14 +70,20 @@ class Repl:
         return line
 
     def run(self):
+        armed = False  # Ctrl-C twice in a row at the prompt quits
         while True:
             try:
                 line = self.read().strip()
+                armed = False
             except EOFError:
                 print()
                 return
             except KeyboardInterrupt:
                 print()
+                if armed:
+                    return
+                armed = True
+                ui.note("(press Ctrl-C again to quit)")
                 continue
             if not line:
                 continue

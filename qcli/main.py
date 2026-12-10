@@ -125,7 +125,7 @@ def main():
                 f"{ui.DIM}skills{ui.RESET} {len(found)}   {ui.DIM}mcp{ui.RESET} {plural(len(mcps), 'server')}, {plural(ntools, 'tool')}",
                 "",
                 f"{ui.DIM}offline · no logs · no telemetry{ui.RESET}",
-                f"{ui.DIM}/help for commands · Ctrl-D to quit{ui.RESET}",
+                f"{ui.DIM}/help for commands · Ctrl-C twice to quit{ui.RESET}",
             ])
             from .repl import Repl
             Repl(app).run()
