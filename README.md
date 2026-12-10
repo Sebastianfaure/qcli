@@ -12,7 +12,7 @@ Linux (x64/arm64) or macOS, with Python 3.9+:
 ```sh
 git clone https://github.com/Sebastianfaure/qcli ~/projects/qcli
 ~/projects/qcli/install.sh       # links `q` into ~/.local/bin, downloads llama.cpp (GPU build where possible)
-q --pull small                   # downloads the model, then tunes it for this machine's hardware
+q --pull tiny                    # downloads the model, then tunes it for this machine's hardware
 q
 ```
 
@@ -20,10 +20,10 @@ Every download is checked against a pinned SHA-256 (`llamacpp.json`, `models.jso
 
 ## Models and hardware
 
-| name    | model                                      | size   |
-|---------|--------------------------------------------|--------|
-| `small` | Qwen3.5 9B uncensored (Huihui abliterated)  | 5.6 GB |
-| `tiny`  | Qwen3.5 4B uncensored (Huihui abliterated)  | 2.7 GB |
+| name    | model                                      | size   | notes |
+|---------|--------------------------------------------|--------|-------|
+| `tiny`  | Qwen3.5 4B uncensored (Huihui abliterated)  | 2.7 GB | the default: fast, fits a 4 GB GPU |
+| `small` | Qwen3.5 9B uncensored (Huihui abliterated)  | 5.6 GB | smarter, slower (`q -m small`) |
 
 These are community "abliterated" builds, not official Qwen releases. Add your own GGUF models in `~/.config/qcli/models.json` using the same fields as `models.json`.
 

@@ -17,7 +17,7 @@ DATA = Path(os.environ.get("QCLI_DATA") or "~/.local/share/qcli").expanduser()
 RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir())
 
 DEFAULTS = {
-    "model": "small",
+    "model": "tiny",
     "effort": "medium",
     "system": "",
     "show_thinking": False,

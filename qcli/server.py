@@ -265,8 +265,10 @@ class WarmServer(Connection):
                 for k in ("sock", "json", "spec"):
                     self.p[k].unlink(missing_ok=True)
                 self.p["spec"].write_text(json.dumps({"args": self.args, "idle": self.idle}))
-                proc = subprocess.Popen(
-                    [sys.executable, str(REPO / "q"), "--_daemon", self.key],
+                python = os.environ.get("QCLI_PYTHON") or sys.executable
+                proc = subprocess.Popen(  # argv[0] "q-server" is what ps/top show for it
+                    ["q-server", str(REPO / "qcli" / "__main__.py"), "--_daemon", self.key],
+                    executable=python,
                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                     start_new_session=True)
                 self.p["json"].write_text(json.dumps({"pid": proc.pid, "args": self.args,
