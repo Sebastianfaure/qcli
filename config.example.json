@@ -5,5 +5,15 @@
   "show_thinking": false,
   "ctx": null,
   "threads": null,
-  "max_tool_rounds": 20
+  "max_tool_rounds": 20,
+  "keep_warm_minutes": 10,
+  "builtin_tools": true,
+  "auto_approve": [
+    "read_file",
+    "list_dir",
+    "search_files"
+  ],
+  "history": false,
+  "markdown": true,
+  "auto_compact": true
 }

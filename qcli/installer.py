@@ -1,6 +1,7 @@
 """q --setup (llama.cpp) and q --pull (models). The only code in qcli that uses the network:
 downloads come from github.com (llama.cpp releases) and huggingface.co (models), and every
 file is checked against the sha256 pinned in llamacpp.json / models.json."""
+import ctypes.util
 import hashlib
 import json
 import platform
@@ -74,11 +75,14 @@ def _download(url, dest, sha256=None):
 def setup_llama():
     info = json.loads((REPO / "llamacpp.json").read_text())
     plat = _platform()
-    asset = info["assets"].get(plat)
+    if plat.startswith("linux") and ctypes.util.find_library("vulkan"):
+        plat += "-vulkan"  # GPU build (also runs on the CPU); macOS builds include Metal already
+    asset = info["assets"].get(plat) or info["assets"].get(plat.replace("-vulkan", ""))
     bindir = DATA / "bin"
     version_file = bindir / "VERSION"
-    if version_file.exists() and version_file.read_text().strip() == info["version"]:
-        print(f"llama.cpp {info['version']} is already installed in {bindir}")
+    wanted = f"{info['version']} {plat}"
+    if version_file.exists() and version_file.read_text().strip() in (wanted, info["version"] + " " + plat):
+        print(f"llama.cpp {wanted} is already installed in {bindir}")
         return
     if not asset:
         sys.exit(f"No pinned llama.cpp build for {plat}. Install llama.cpp yourself "
@@ -100,8 +104,9 @@ def setup_llama():
         if bindir.exists():
             shutil.rmtree(bindir)
         shutil.move(str(top), str(bindir))
-    version_file.write_text(info["version"] + "\n")
+    version_file.write_text(wanted + "\n")
     print(f"Installed to {bindir}")
+    print("If you already have models, run: q --tune   (finds the fastest CPU/GPU setup)")
 
 
 def pull(models, which):

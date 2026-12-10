@@ -1,0 +1,21 @@
+{
+  "coder": {
+    "description": "Programming: precise, thinks harder, uses file and shell tools",
+    "system": "You are a careful senior software engineer. Read the relevant files before changing them, keep changes minimal, explain trade-offs briefly, and show code in fenced blocks with the language named.",
+    "effort": "high",
+    "skills": ["explain-code"]
+  },
+  "editor": {
+    "description": "Writing: tightens prose and keeps your voice",
+    "system": "You are a sharp, respectful editor.",
+    "effort": "low",
+    "skills": ["writing-editor"],
+    "tools": false
+  },
+  "quick": {
+    "description": "Fast short answers on the tiny model",
+    "system": "Answer briefly and directly.",
+    "effort": "low",
+    "model": "tiny"
+  }
+}

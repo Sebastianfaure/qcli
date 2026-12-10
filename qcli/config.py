@@ -1,17 +1,20 @@
 """Paths and settings.
 
-REPO    this git checkout (code, models.json, shared skills) - safe to sync
-CONFIG  ~/.config/qcli: your private settings, mcp.json, personal skills - never committed
-DATA    ~/.local/share/qcli: llama.cpp binaries and model files - downloaded per device
+REPO    this git checkout (code, models.json, profiles.json, shared skills) - safe to sync
+CONFIG  ~/.config/qcli: your private settings, mcp.json, personal skills/profiles - never committed
+DATA    ~/.local/share/qcli: llama.cpp, models, tuning results, encrypted history - per device
 """
 import json
 import os
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 CONFIG = Path(os.environ.get("QCLI_CONFIG") or "~/.config/qcli").expanduser()
 DATA = Path(os.environ.get("QCLI_DATA") or "~/.local/share/qcli").expanduser()
+RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir())
 
 DEFAULTS = {
     "model": "small",
@@ -21,6 +24,12 @@ DEFAULTS = {
     "ctx": None,
     "threads": None,
     "max_tool_rounds": 20,
+    "keep_warm_minutes": 10,     # keep the model loaded between runs; 0 = load it every time
+    "builtin_tools": True,       # read/search files, write/edit files, run shell commands
+    "auto_approve": ["read_file", "list_dir", "search_files"],
+    "history": False,            # save chats encrypted (gpg, passphrase asked once per run)
+    "markdown": True,            # format answers in the terminal
+    "auto_compact": True,        # summarize old messages when the context is nearly full
 }
 
 
@@ -43,5 +52,21 @@ def models():
     return m
 
 
+def profiles():
+    p = load_json(REPO / "profiles.json", {})
+    p.update(load_json(CONFIG / "profiles.json", {}))
+    return p
+
+
 def mcp_servers():
     return load_json(CONFIG / "mcp.json", {}).get("mcpServers", {})
+
+
+def binary(name="llama-server"):
+    local = DATA / "bin" / name
+    if local.exists():
+        return str(local)
+    found = shutil.which(name)
+    if found:
+        return found
+    raise RuntimeError(f"{name} not found. Run: q --setup")

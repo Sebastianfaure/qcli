@@ -3,7 +3,7 @@
 <h1 align="center">q</h1>
 <p align="center">A private command line for uncensored Qwen models, running entirely on your own machine.</p>
 
-`q` runs open-weight Qwen models with [llama.cpp](https://github.com/ggml-org/llama.cpp). After setup it makes no network connections. The model server listens on a private UNIX socket (no TCP port, not even on localhost) and nothing you type is written to disk unless you `/save` it.
+`q` runs open-weight Qwen models with [llama.cpp](https://github.com/ggml-org/llama.cpp) on your CPU and GPUs. After setup it makes no network connections. The model server listens on a private UNIX socket (no TCP port, not even on localhost) and nothing you type is kept unless you turn on encrypted history.
 
 ## Install on a new device
 
@@ -11,47 +11,53 @@ Linux (x64/arm64) or macOS, with Python 3.9+:
 
 ```sh
 git clone https://github.com/Sebastianfaure/qcli ~/projects/qcli
-~/projects/qcli/install.sh       # links `q` into ~/.local/bin and downloads llama.cpp
-q --pull small                   # or: tiny, all
+~/projects/qcli/install.sh       # links `q` into ~/.local/bin, downloads llama.cpp (GPU build where possible)
+q --pull small                   # downloads the model, then tunes it for this machine's hardware
 q
 ```
 
 Every download is checked against a pinned SHA-256 (`llamacpp.json`, `models.json`).
 
-## Models
+## Models and hardware
 
-| name    | model                                     | size    | notes                                            |
-|---------|-------------------------------------------|---------|--------------------------------------------------|
-| `tiny`  | Qwen3.5 4B uncensored (Huihui abliterated) | 2.7 GB  | fastest, for busy or small machines              |
-| `small` | Qwen3.5 9B uncensored (Huihui abliterated) | 5.6 GB  | the default                                      |
+| name    | model                                      | size   |
+|---------|--------------------------------------------|--------|
+| `small` | Qwen3.5 9B uncensored (Huihui abliterated)  | 5.6 GB |
+| `tiny`  | Qwen3.5 4B uncensored (Huihui abliterated)  | 2.7 GB |
 
 These are community "abliterated" builds, not official Qwen releases. Add your own GGUF models in `~/.config/qcli/models.json` using the same fields as `models.json`.
+
+`q --tune` benchmarks each model on the CPU, on each GPU, and split across GPUs. It keeps the fastest setup that also fits the model's full context. Results are saved per machine, and `q --models` shows where each model runs. Run it again after changing hardware or drivers.
+
+Models stay loaded in the background between runs, so answers start straight away. After `keep_warm_minutes` (10) without use they unload and free the memory. `q --status` shows what is loaded and `q --stop` unloads it now. Use `--cold` for a single run that doesn't stay loaded.
 
 ## Use
 
 ```sh
-q                               # chat
-q -m tiny -e high               # lighter model, more thinking
-q "what is a monad?"            # one-shot answer
-cat notes.md | q "summarize"    # stdin is added to the prompt
-q --no-tools "..."              # no skills or MCP this time
+q                                  # chat
+q -e high                          # think harder
+q "what is a monad?"               # one-shot answer
+cat notes.md | q "summarize"       # stdin is added to the prompt
+q -f main.py -f utils.py "review"  # attach files (or folders)
+q -p coder                         # use a profile
+q --resume                         # continue a saved chat (encrypted history)
 ```
 
-In a chat:
+In a chat, `@path` attaches a file or folder, and Tab completes paths. Type `"""` on its own line to start and end a multi-line message.
 
 | command | what it does |
 |---|---|
-| `/effort low\|medium\|high\|max` | how hard the model thinks (see below) |
+| `/effort low\|medium\|high\|max` | how hard the model thinks |
 | `/think` | show or hide the model's reasoning |
-| `/model NAME` | switch model and keep the conversation |
+| `/model NAME`, `/profile NAME` | switch model or profile and keep the conversation |
 | `/skills`, `/skill NAME [msg]` | list skills, or force one for your next message |
-| `/mcp`, `/tools on\|off` | list MCP tools, or turn tool use off |
-| `/system TEXT` | set the system prompt |
-| `/retry`, `/clear` | regenerate the last answer, or start over |
-| `/save FILE`, `/load FILE` | keep a conversation (saved with mode 600) |
-| `"""` | start and end a multi-line message |
+| `/tools [on\|off]`, `/mcp` | list tools and turn them on or off, or list MCP tools |
+| `/copy` | copy the last answer to the clipboard |
+| `/retry`, `/compact`, `/clear` | redo the last answer, summarize old messages, or start over |
+| `/history on\|off` | encrypted history for this chat |
+| `/save FILE`, `/load FILE` | keep a conversation as plain JSON (mode 600) |
 
-Tab completes commands, models, effort levels and skill names.
+Every answer ends with a line showing how long it took, the tokens written and thought, the speed, and how full the context is. When the context is 80% full, older messages are summarized automatically.
 
 ### Effort
 
@@ -61,6 +67,25 @@ Tab completes commands, models, effort levels and skill names.
 | `medium` | up to 1,024 tokens (default) |
 | `high` | up to 4,096 tokens |
 | `max` | unlimited |
+
+## Tools
+
+Built-in tools work in the folder you start `q` from:
+
+| tool | asks first? |
+|---|---|
+| `read_file`, `list_dir`, `search_files` | no |
+| `write_file`, `edit_file` (shows the diff), `run_shell` (shows the command) | yes |
+
+Answer `y`, `n`, or `a` (always for this session). Change which tools run without asking with `auto_approve` in `config.json`, or turn built-in tools off with `"builtin_tools": false`. `--no-tools` turns off all tools for one run.
+
+## Profiles
+
+Profiles bundle a system prompt, effort, model, skills and tools. `profiles.json` ships with `coder`, `editor` and `quick`. Add your own in `~/.config/qcli/profiles.json`:
+
+```json
+{ "lawyer": { "description": "Contract review", "system": "...", "effort": "high", "skills": ["..."], "tools": false } }
+```
 
 ## Skills
 
@@ -74,10 +99,10 @@ description: One line saying when to use it
 Instructions for the model...
 ```
 
-The model sees each skill's name and description, and loads the full instructions with a `load_skill` tool when a request matches. Extra files in the folder can be read through the same tool. You can also force a skill with `/skill NAME`.
+The model sees each skill's name and description, and loads the full instructions with a `load_skill` tool when a request matches. You can also force a skill with `/skill NAME`.
 
 - `skills/` in this repo is synced to every device.
-- `~/.config/qcli/skills/` is private to one device and is never committed. A skill there overrides one with the same name in the repo.
+- `~/.config/qcli/skills/` is private to one device and overrides a repo skill with the same name.
 
 ## MCP servers
 
@@ -95,28 +120,34 @@ Put local stdio MCP servers in `~/.config/qcli/mcp.json` (see `mcp.example.json`
 }
 ```
 
-`q` asks before every tool call (`y` / `n` / `a` = always this session) unless the tool is listed in `autoApprove` (or `"autoApprove": "*"`). Other per-server options are `env`, `cwd`, `timeout` (seconds) and `disabled`.
+Other per-server options are `env`, `cwd`, `timeout` (seconds) and `disabled`. Only stdio servers are supported, so each one is a local process you chose to run. A server can still go online by itself (a web-fetch server, for example, or `npx` downloading a package on first run).
 
-Only stdio servers are supported, so every server is a local process you chose to run. A server can still go online by itself (a web-fetch server, for example, or `npx` downloading a package on first run). Choose servers with that in mind.
+## Encrypted history
+
+History is off by default. Turn it on with `"history": true` in `config.json`, or `/history on` in a chat. Each chat is saved after every answer as a gpg-encrypted file (AES-256, passphrase-based) in `~/.local/share/qcli/history/`. Titles are stored inside the encrypted files too. The passphrase is asked once per run, kept only in memory and never cached by gpg-agent. Resume a chat with `q --resume`.
 
 ## Privacy
 
 - After `--setup` and `--pull`, `q` makes no network requests. llama-server runs with `--offline`, with the web UI, MCP proxy and slots endpoints off.
-- The model server listens on a UNIX socket inside a `0700` temp directory, so only your user can reach it. No TCP port is opened.
-- No chat history, input history or logs are kept. The server log lives in that temp directory and is deleted on exit.
-- On Linux, child processes are stopped by the kernel if `q` dies. On any platform, servers left behind by a crashed run are stopped the next time `q` starts.
-- Nothing here sends usage data anywhere, and neither does llama.cpp.
+- Model servers listen on UNIX sockets in `0700` folders, so only your user can reach them. No TCP port is opened.
+- No logs or plain-text history are kept. Input history lives only in memory.
+- On Linux, child processes are stopped by the kernel if `q` dies, and leftovers from a crashed run are cleaned up on the next start.
+- Nothing sends usage data anywhere, including llama.cpp.
 
 ## Files
 
 | where | what | synced? |
 |---|---|---|
-| this repo | code, `models.json`, shared skills | yes (git) |
-| `~/.config/qcli/` | `config.json`, `mcp.json`, `models.json`, private skills | no |
-| `~/.local/share/qcli/` | llama.cpp binaries and model files | no, downloaded per device |
+| this repo | code, `models.json`, `profiles.json`, shared skills, tests | yes (git) |
+| `~/.config/qcli/` | `config.json`, `mcp.json`, `models.json`, `profiles.json`, private skills | no |
+| `~/.local/share/qcli/` | llama.cpp, models, `tune.json`, encrypted history | no |
 
-`config.json` sets your defaults (see `config.example.json`): model, effort, system prompt, show_thinking, ctx, threads.
+`config.json` sets your defaults; see `config.example.json` for every option.
 
-## Speed tips
+## Development
 
-On a laptop CPU, the model is much faster when the machine has free RAM and isn't busy. If answers are slow, close heavy apps or browser tabs, plug in, switch to the performance power profile, or use `-m tiny`.
+```sh
+python3 -m unittest discover -s tests
+```
+
+The tests need no model and run on every push, on Linux and macOS.

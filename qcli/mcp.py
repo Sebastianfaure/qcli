@@ -26,6 +26,12 @@ class Tool:
         self.schema = spec.get("inputSchema") or {"type": "object", "properties": {}}
         self.auto = auto
 
+    def call(self, args):
+        return self.server.call(self.name, args)
+
+    def preview(self, args):
+        return None
+
 
 class MCPServer:
     def __init__(self, name, cfg, rundir):
