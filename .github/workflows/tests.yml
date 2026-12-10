@@ -5,7 +5,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest]   # add macos-latest if you use q on a Mac (uses 10x the free minutes)
         python: ["3.10", "3.13"]
     runs-on: ${{ matrix.os }}
     steps:
