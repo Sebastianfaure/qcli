@@ -12,7 +12,7 @@ Linux (x64/arm64) or macOS, with Python 3.9+:
 ```sh
 git clone https://github.com/Sebastianfaure/qcli ~/projects/qcli
 ~/projects/qcli/install.sh       # links `q` into ~/.local/bin and downloads llama.cpp
-q --pull small                   # or: tiny, big, all
+q --pull small                   # or: tiny, all
 q
 ```
 
@@ -24,7 +24,6 @@ Every download is checked against a pinned SHA-256 (`llamacpp.json`, `models.jso
 |---------|-------------------------------------------|---------|--------------------------------------------------|
 | `tiny`  | Qwen3.5 4B uncensored (Huihui abliterated) | 2.7 GB  | fastest, for busy or small machines              |
 | `small` | Qwen3.5 9B uncensored (Huihui abliterated) | 5.6 GB  | the default                                      |
-| `big`   | Qwen4 35B-A3B uncensored (OpenUncensored)  | 28.6 GB | newest and smartest; wants 32 GB+ RAM to be quick |
 
 These are community "abliterated" builds, not official Qwen releases. Add your own GGUF models in `~/.config/qcli/models.json` using the same fields as `models.json`.
 
@@ -32,7 +31,7 @@ These are community "abliterated" builds, not official Qwen releases. Add your o
 
 ```sh
 q                               # chat
-q -m big -e high                # bigger model, more thinking
+q -m tiny -e high               # lighter model, more thinking
 q "what is a monad?"            # one-shot answer
 cat notes.md | q "summarize"    # stdin is added to the prompt
 q --no-tools "..."              # no skills or MCP this time

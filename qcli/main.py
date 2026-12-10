@@ -49,7 +49,7 @@ def main():
     models = config.models()
     ap = argparse.ArgumentParser(
         prog="q", description="Private, local, uncensored Qwen. Nothing leaves this machine.",
-        epilog="examples:  q   |   q -m big -e high   |   q \"question\"   |   cat file | q \"summarize\"")
+        epilog="examples:  q   |   q -m tiny -e high   |   q \"question\"   |   cat file | q \"summarize\"")
     ap.add_argument("prompt", nargs="*", help="one-shot prompt; leave out for a chat")
     ap.add_argument("-m", "--model", choices=sorted(models), default=st["model"])
     ap.add_argument("-e", "--effort", choices=list(EFFORTS), default=st["effort"],

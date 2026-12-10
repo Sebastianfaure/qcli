@@ -14,13 +14,5 @@
     "sha256": "ea1858ef4dc4b648b8dbb44612962a0333e945060dd0545ac0f28d7c4416e4b3",
     "size_gb": 5.6,
     "ctx": 16384
-  },
-  "big": {
-    "name": "Qwen4 35B-A3B uncensored (OpenUncensored, Q3_K_S)",
-    "repo": "bartowski/OpenUncensored_Qwen4-35B-A3B-Uncensored-GGUF",
-    "file": "OpenUncensored_Qwen4-35B-A3B-Uncensored-Q3_K_S.gguf",
-    "sha256": "c5f65e75c11c703adf97af86bd6a19ac18edbd65d4b0fae5ee9aa932af3b3391",
-    "size_gb": 28.6,
-    "ctx": 8192
   }
 }

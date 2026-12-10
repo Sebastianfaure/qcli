@@ -1,6 +1,6 @@
 #!/bin/sh
 # Install q on this machine: link the command, then download llama.cpp.
-# Models are downloaded separately: q --pull small   (or big, or all)
+# Models are downloaded separately: q --pull small   (or tiny, or all)
 set -e
 cd "$(dirname "$0")"
 command -v python3 >/dev/null || { echo "python3 is required"; exit 1; }
