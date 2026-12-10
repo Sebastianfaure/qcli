@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.DS_Store
+# private per-device files never belong here (they live in ~/.config/qcli):
+mcp.json
+config.json

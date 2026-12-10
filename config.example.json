@@ -1,0 +1,9 @@
+{
+  "model": "small",
+  "effort": "medium",
+  "system": "",
+  "show_thinking": false,
+  "ctx": null,
+  "threads": null,
+  "max_tool_rounds": 20
+}

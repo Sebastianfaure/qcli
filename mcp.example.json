@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "files": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/home/YOU/Documents"],
+      "autoApprove": ["read_text_file", "list_directory"]
+    },
+    "my-local-tool": {
+      "command": "python3",
+      "args": ["/path/to/server.py"],
+      "env": {"SOME_SETTING": "value"},
+      "timeout": 120,
+      "disabled": true
+    }
+  }
+}
