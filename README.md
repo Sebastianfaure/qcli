@@ -41,6 +41,7 @@ cat notes.md | q "summarize"       # stdin is added to the prompt
 q -f main.py -f utils.py "review"  # attach files (or folders)
 q -p coder                         # use a profile
 q --resume                         # continue a saved chat (encrypted history)
+q --voice                          # speak your question
 ```
 
 In a chat, `@path` attaches a file or folder, and Tab completes paths. Type `"""` on its own line to start and end a multi-line message.
@@ -49,6 +50,7 @@ In a chat, `@path` attaches a file or folder, and Tab completes paths. Type `"""
 |---|---|
 | `/effort low\|medium\|high\|max` | how hard the model thinks |
 | `/think` | show or hide the model's reasoning |
+| `/voice` or Ctrl-Space | dictate a message; Enter stops recording |
 | `/model NAME`, `/profile NAME` | switch model or profile and keep the conversation |
 | `/skills`, `/skill NAME [msg]` | list skills, or force one for your next message |
 | `/tools [on\|off]`, `/mcp` | list tools and turn them on or off, or list MCP tools |
@@ -122,6 +124,14 @@ Put local stdio MCP servers in `~/.config/qcli/mcp.json` (see `mcp.example.json`
 
 Other per-server options are `env`, `cwd`, `timeout` (seconds) and `disabled`. Only stdio servers are supported, so each one is a local process you chose to run. A server can still go online by itself (a web-fetch server, for example, or `npx` downloading a package on first run).
 
+## Voice dictation
+
+Set it up once with `q --voice-setup`. This installs [faster-whisper](https://github.com/SYSTRAN/faster-whisper) in its own environment in `~/.local/share/qcli/voice/` and downloads the Whisper `small` model (about 460 MB). After that, dictation works fully offline.
+
+In a chat, press Ctrl-Space or type `/voice`. A level meter shows while you speak. Press Enter to stop or Ctrl-C to cancel. The transcript lands in your prompt so you can fix it before sending, and anything you had already typed is kept in front of it. `q --voice "question"` records and asks in one go, adding what you say after the typed text.
+
+The speech model stays loaded for the rest of the chat, so later dictations are quick. Pick a size with `"voice_model"` in `config.json`: `base` is fastest, `small` is the default, and `large-v3-turbo` is most accurate. Download the one you choose with `q --voice-setup NAME`. Set `"voice_language": "en"` to skip language detection. Recording uses `pw-record`, `arecord` or `ffmpeg`, whichever is installed. Recordings are written to the private run folder and deleted as soon as they are transcribed.
+
 ## Encrypted history
 
 History is off by default. Turn it on with `"history": true` in `config.json`, or `/history on` in a chat. Each chat is saved after every answer as a gpg-encrypted file (AES-256, passphrase-based) in `~/.local/share/qcli/history/`. Titles are stored inside the encrypted files too. The passphrase is asked once per run, kept only in memory and never cached by gpg-agent. Resume a chat with `q --resume`.
@@ -130,6 +140,7 @@ History is off by default. Turn it on with `"history": true` in `config.json`, o
 
 - After `--setup` and `--pull`, `q` makes no network requests. llama-server runs with `--offline`, with the web UI, MCP proxy and slots endpoints off.
 - Model servers listen on UNIX sockets in `0700` folders, so only your user can reach them. No TCP port is opened.
+- Dictation is transcribed on this machine, and recordings are deleted right away.
 - No logs or plain-text history are kept. Input history lives only in memory.
 - On Linux, child processes are stopped by the kernel if `q` dies, and leftovers from a crashed run are cleaned up on the next start.
 - Nothing sends usage data anywhere, including llama.cpp.
@@ -140,7 +151,7 @@ History is off by default. Turn it on with `"history": true` in `config.json`, o
 |---|---|---|
 | this repo | code, `models.json`, `profiles.json`, shared skills, tests | yes (git) |
 | `~/.config/qcli/` | `config.json`, `mcp.json`, `models.json`, `profiles.json`, private skills | no |
-| `~/.local/share/qcli/` | llama.cpp, models, `tune.json`, encrypted history | no |
+| `~/.local/share/qcli/` | llama.cpp, models, `tune.json`, encrypted history, voice | no |
 
 `config.json` sets your defaults; see `config.example.json` for every option.
 

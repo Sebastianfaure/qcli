@@ -2,10 +2,11 @@ import argparse
 import os
 import shutil
 import signal
+import subprocess
 import sys
 import tempfile
 
-from . import attach, builtin, config, hardware, installer, mcp, server, skills, ui, __version__
+from . import attach, builtin, voice, config, hardware, installer, mcp, server, skills, ui, __version__
 from .chat import EFFORTS, Session
 from .history import History, HistoryError
 from .tools import Toolbox
@@ -24,6 +25,12 @@ class App:
         self.session = None
         self.toolbox = None
         self.history = History(False)
+        self.transcriber = None
+
+    def dictate(self):
+        if self.transcriber is None:
+            self.transcriber = voice.Transcriber(self.st["voice_model"], self.st["voice_language"])
+        return voice.dictate(self.transcriber, self.rundir)
 
     # -- servers
     def connect(self, key):
@@ -114,6 +121,7 @@ def build_parser(st, models):
     ap.add_argument("--think", action="store_true", default=None, help="show reasoning")
     ap.add_argument("--no-tools", action="store_true", help="no tools, skills or MCP this run")
     ap.add_argument("--resume", action="store_true", help="continue a chat from your encrypted history")
+    ap.add_argument("--voice", action="store_true", help="dictate the question (Enter stops recording)")
     ap.add_argument("--cold", action="store_true", help="don't keep the model loaded after this run")
     ap.add_argument("-c", "--ctx", type=int, help="context size in tokens")
     ap.add_argument("-t", "--threads", type=int, help="CPU threads")
@@ -123,6 +131,8 @@ def build_parser(st, models):
     g.add_argument("--pull", metavar="MODEL", help="download a model (or 'all'), then tune it")
     g.add_argument("--tune", nargs="?", const="all", metavar="MODEL",
                    help="find the fastest CPU/GPU setup for each model on this machine")
+    g.add_argument("--voice-setup", nargs="?", const="", metavar="MODEL",
+                   help="install local speech-to-text (Whisper) for dictation")
     g.add_argument("--status", action="store_true", help="show models kept loaded in the background")
     g.add_argument("--stop", action="store_true", help="unload background models now")
     ap.add_argument("--version", action="version", version=f"qcli {__version__}")
@@ -162,6 +172,11 @@ def main():
         return run_tune(models, a.pull)
     if a.tune:
         return run_tune(models, a.tune)
+    if a.voice_setup is not None:
+        try:
+            return voice.setup(a.voice_setup or st["voice_model"])
+        except (voice.VoiceError, OSError, subprocess.CalledProcessError) as e:
+            sys.exit(f"voice setup failed: {e}")
     if a.status:
         running = server.running_daemons()
         if not running:
@@ -204,7 +219,7 @@ def main():
     if not sys.stdin.isatty() and not a.resume:
         piped = sys.stdin.read()
         prompt = f"{prompt}\n\n{piped}" if prompt else piped
-    interactive = not prompt.strip()
+    interactive = not prompt.strip() and not a.voice
 
     for sig in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, lambda *_: sys.exit(1))
@@ -239,6 +254,13 @@ def main():
         if a.profile:
             app.apply_profile(a.profile, initial=True)
 
+        if a.voice:
+            ui.note("speak your question…")
+            spoken = app.dictate()
+            if not spoken:
+                return
+            prompt = f"{prompt}\n\n{spoken}".strip() if prompt.strip() else spoken
+            ui.user_block(prompt.splitlines())
         if not interactive:
             text, attached, skipped = attach.expand(prompt, a.file or [])
             for path, why in skipped:
@@ -265,18 +287,20 @@ def main():
             f"{plural(len(mcps), 'MCP server')}",
             "",
             f"{ui.MUTED}offline · no telemetry · history {'encrypted' if app.history.enabled else 'off'}{ui.RESET}",
-            f"{ui.MUTED}/help for commands · Ctrl-C twice to quit{ui.RESET}",
+            f"{ui.MUTED}/help · Ctrl-Space to dictate · Ctrl-C twice to quit{ui.RESET}",
         ])
         from .repl import Repl
         Repl(app).run()
     except KeyboardInterrupt:
         ui.clear_status()
         print()
-    except (RuntimeError, HistoryError) as e:
+    except (RuntimeError, HistoryError, voice.VoiceError) as e:
         ui.clear_status()
         ui.err(str(e))
         sys.exit(1)
     finally:
+        if app.transcriber:
+            app.transcriber.close()
         if isinstance(app.server, server.Server):
             app.server.close()
         for s in mcps:

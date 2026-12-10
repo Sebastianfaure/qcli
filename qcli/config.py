@@ -30,6 +30,8 @@ DEFAULTS = {
     "history": False,            # save chats encrypted (gpg, passphrase asked once per run)
     "markdown": True,            # format answers in the terminal
     "auto_compact": True,        # summarize old messages when the context is nearly full
+    "voice_model": "small",      # Whisper size for dictation: base (fastest), small, large-v3-turbo (best)
+    "voice_language": None,      # e.g. "en"; None = detect automatically
 }
 
 

@@ -11,6 +11,7 @@ COMMANDS = {
     "/help": "show this help",
     "/effort": "[low|medium|high|max]  how hard the model thinks",
     "/think": "toggle showing the model's reasoning",
+    "/voice": "dictate a message (or press Ctrl-Space); Enter stops recording",
     "/model": "[name]  switch model, keeping the conversation",
     "/profile": "[name]  switch profile (system prompt, effort, model, skills)",
     "/system": "[text]  show or set the system prompt",
@@ -35,13 +36,17 @@ class Repl:
         self.pending_skill = None
         self.pending_files = list(app.args.file or [])
         self._typed = []  # (visible prompt length, text) of the lines just entered
+        self.prefill = ""  # text to put in the next prompt (dictation lands here for editing)
         readline.set_auto_history(True)
         readline.set_completer_delims(" \t\n")
         readline.set_completer(self._complete)
-        if "libedit" in (readline.__doc__ or ""):
+        self.libedit = "libedit" in (readline.__doc__ or "")
+        if self.libedit:
             readline.parse_and_bind("bind ^I rl_complete")
         else:
             readline.parse_and_bind("tab: complete")
+            # Ctrl-Space: dictate; whatever is already typed is kept in front of the dictation
+            readline.parse_and_bind(r'"\C-@": "\C-a/v \n"')
 
     @property
     def s(self):
@@ -79,7 +84,23 @@ class Repl:
 
     def read(self):
         n, p = self.prompt()
-        line = input(p)
+        text, self.prefill = self.prefill, ""
+        if text and self.libedit:
+            # libedit (macOS, some standalone Pythons) can't pre-fill the line: show the
+            # dictation instead; Enter sends it, anything typed is added after it
+            print(f"{ui.MUTED}🎤 {text}{ui.RESET}\n{ui.MUTED}   Enter to send · type to add more{ui.RESET}")
+        elif text:
+            def put_text():
+                readline.insert_text(text)
+                readline.redisplay()
+            readline.set_pre_input_hook(put_text)
+        try:
+            line = input(p)
+        finally:
+            if text and not self.libedit:
+                readline.set_pre_input_hook(None)
+        if text and self.libedit:
+            line = f"{text} {line}".strip()
         self._typed = [(n, line)]
         if line.strip() == '"""':  # multi-line block until a closing """
             lines = []
@@ -167,6 +188,12 @@ class Repl:
             desc = "no thinking" if not think else ("unlimited thinking" if budget < 0
                                                      else f"thinks up to {budget} tokens")
             ui.note(f"effort: {s.effort} ({desc})")
+        elif cmd in ("/voice", "/v"):
+            text = app.dictate()
+            if text:
+                self.prefill = (arg + " " + text).strip() if arg else text
+            elif arg:
+                self.prefill = arg
         elif cmd == "/think":
             s.show_thinking = not s.show_thinking
             ui.note(f"show reasoning: {'on' if s.show_thinking else 'off'}")

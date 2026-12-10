@@ -15,5 +15,7 @@
   ],
   "history": false,
   "markdown": true,
-  "auto_compact": true
+  "auto_compact": true,
+  "voice_model": "small",
+  "voice_language": null
 }
