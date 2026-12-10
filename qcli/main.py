@@ -133,6 +133,15 @@ def build_parser(st, models):
                    help="find the fastest CPU/GPU setup for each model on this machine")
     g.add_argument("--voice-setup", nargs="?", const="", metavar="MODEL",
                    help="install local speech-to-text (Whisper) for dictation")
+    w = ap.add_argument_group("remote access (see README: Access from anywhere)")
+    w.add_argument("--web", action="store_true", help="serve the private chat page for your phone and other devices")
+    w.add_argument("--bind", action="append", metavar="ADDR",
+                   help="address for --web (default 127.0.0.1); a WireGuard address also works")
+    w.add_argument("--port", type=int, default=8765, help="port for --web (default 8765)")
+    w.add_argument("--web-key", nargs="?", const="show", choices=["show", "new"],
+                   help="show the key for the web page, or make a new one (signs every device out)")
+    w.add_argument("--web-install", action="store_true",
+                   help="keep the web page running in the background (systemd user service)")
     g.add_argument("--status", action="store_true", help="show models kept loaded in the background")
     g.add_argument("--stop", action="store_true", help="unload background models now")
     ap.add_argument("--version", action="version", version=f"qcli {__version__}")
@@ -177,6 +186,25 @@ def main():
             return voice.setup(a.voice_setup or st["voice_model"])
         except (voice.VoiceError, OSError, subprocess.CalledProcessError) as e:
             sys.exit(f"voice setup failed: {e}")
+    if a.web_key:
+        from . import web
+        print(web.web_key(new=a.web_key == "new"))
+        return
+    if a.web_install:
+        from . import remote
+        return remote.install_service(a.bind or ["127.0.0.1"], a.port)
+    if a.web:
+        from . import web
+        base = config.RUNTIME
+        server.sweep_stale(base)
+        rundir = tempfile.mkdtemp(prefix="qcli-", dir=base)
+        with open(os.path.join(rundir, "owner"), "w") as f:
+            f.write(str(os.getpid()))
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+        try:
+            return web.serve(st, models, rundir, a.bind or ["127.0.0.1"], a.port)
+        finally:
+            shutil.rmtree(rundir, ignore_errors=True)
     if a.status:
         running = server.running_daemons()
         if not running:

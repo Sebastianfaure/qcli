@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#0b1120"><meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<title>q</title><link rel="icon" href="/logo.svg"><link rel="apple-touch-icon" href="/logo.svg">
+<link rel="stylesheet" href="/app.css"><link rel="manifest" href="/manifest.json">
+</head><body>
+<header>
+  <img src="/logo.svg" alt="" width="28" height="28">
+  <span class="title">q</span>
+  <select id="model" aria-label="model"></select>
+  <select id="effort" aria-label="effort"></select>
+  <button id="new" class="ghost" title="new chat">New</button>
+</header>
+<main id="log" aria-live="polite">
+  <div id="empty" class="empty">
+    <img src="/logo.svg" alt="" width="64" height="64">
+    <p>Runs on your own computer. Chats stay in this tab only.</p>
+  </div>
+</main>
+<form id="composer">
+  <button type="button" id="mic" class="round" title="dictate" hidden>
+    <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V22h2v-3.08A7 7 0 0 0 19 12h-2Z"/></svg>
+  </button>
+  <textarea id="input" rows="1" placeholder="Ask anything" enterkeyhint="send"></textarea>
+  <button type="submit" id="send" class="round primary" title="send">
+    <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M3 20.5 21 12 3 3.5v6.6L15 12 3 13.9z"/></svg>
+  </button>
+</form>
+<script src="/app.js"></script>
+</body></html>

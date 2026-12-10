@@ -132,6 +132,46 @@ In a chat, press Ctrl-Space or type `/voice`. A level meter shows while you spea
 
 The speech model stays loaded for the rest of the chat, so later dictations are quick. Pick a size with `"voice_model"` in `config.json`: `base` is fastest, `small` is the default, and `large-v3-turbo` is most accurate. Download the one you choose with `q --voice-setup NAME`. Set `"voice_language": "en"` to skip language detection. Recording uses `pw-record`, `arecord` or `ffmpeg`, whichever is installed. Recordings are written to the private run folder and deleted as soon as they are transcribed.
 
+## Access from anywhere
+
+Reach `q` from your phone or another computer over a private network you own, never the open internet. There are two ways in, and you can use both:
+
+- **Tailscale** (easiest): an encrypted network of only your own devices, so there's nothing to set up in your router. Install the Tailscale app on each device and sign in with the same account.
+- **WireGuard** (fully self-hosted, no third party): your own tunnel. It needs UDP 51820 forwarded to this computer in your router, and a public IP or dynamic-DNS name.
+
+**One-time setup on this computer**
+
+```sh
+sudo ./remote/setup.sh          # SSH keys/Tailscale only, firewall, Tailscale SSH
+q --web-install                 # keep the web page running in the background
+tailscale serve --bg --https=443 http://127.0.0.1:8765   # private HTTPS link, tailnet only
+```
+
+`setup.sh` turns off SSH passwords and root login, allows only your user, and turns on a firewall that lets connections in only through Tailscale or WireGuard. Run `tailscale serve status` to see your link, which looks like `https://<computer>.<tailnet>.ts.net`. If it asks you to enable HTTPS certificates, follow the link it prints.
+
+**From another computer, or a phone terminal app** (Termius, Blink, JuiceSSH):
+
+```sh
+ssh you@<computer-name>        # over Tailscale; Tailscale SSH signs you in, no keys needed
+q                              # the full CLI, with tools and everything
+```
+
+**From a phone browser:** open the Tailscale link and sign in with your web key (`q --web-key` shows it). Add it to your home screen to use it like an app. The page has streaming answers, effort and model pickers, and a mic button. Dictation is transcribed on your computer, not on the phone. Chats live only in the open tab. The page has no tools, so a browser can never run anything on your computer. `q --web-key new` makes a new key and signs every device out.
+
+**WireGuard instead of, or alongside, Tailscale**
+
+```sh
+sudo ./remote/wireguard.sh myhome.example.org phone work-laptop
+q --web-install --bind 127.0.0.1 --bind 10.77.0.1
+```
+
+Each device gets a config, and a QR code to scan with the WireGuard app. Then use `ssh you@10.77.0.1`, or `http://10.77.0.1:8765` in a browser. Phone browsers only allow the mic over HTTPS, so use the keyboard's dictation there. SSH over WireGuard needs a key: add your device's public key to `~/.ssh/authorized_keys`.
+
+**Keep in mind**
+- Your computer must be on and awake. Closing the lid usually suspends it. To keep it awake on power, set `HandleLidSwitchExternalPower=ignore` in `/etc/systemd/logind.conf`.
+- `q --web` refuses public addresses: it listens only on 127.0.0.1, Tailscale or private addresses, and every request needs your web key.
+- Tailscale's coordination server sees which of your devices exist, but never your traffic, which is end-to-end encrypted. If that matters, use WireGuard.
+
 ## Encrypted history
 
 History is off by default. Turn it on with `"history": true` in `config.json`, or `/history on` in a chat. Each chat is saved after every answer as a gpg-encrypted file (AES-256, passphrase-based) in `~/.local/share/qcli/history/`. Titles are stored inside the encrypted files too. The passphrase is asked once per run, kept only in memory and never cached by gpg-agent. Resume a chat with `q --resume`.
@@ -150,7 +190,7 @@ History is off by default. Turn it on with `"history": true` in `config.json`, o
 | where | what | synced? |
 |---|---|---|
 | this repo | code, `models.json`, `profiles.json`, shared skills, tests | yes (git) |
-| `~/.config/qcli/` | `config.json`, `mcp.json`, `models.json`, `profiles.json`, private skills | no |
+| `~/.config/qcli/` | `config.json`, `mcp.json`, `models.json`, `profiles.json`, private skills, `web.json` (web key), `wireguard/` | no |
 | `~/.local/share/qcli/` | llama.cpp, models, `tune.json`, encrypted history, voice | no |
 
 `config.json` sets your defaults; see `config.example.json` for every option.

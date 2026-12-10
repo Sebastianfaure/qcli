@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1120"><meta name="robots" content="noindex">
+<title>q</title><link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/app.css"><link rel="manifest" href="/manifest.json">
+</head><body class="login">
+<form method="post" action="/login" class="login-card">
+  <img src="/logo.svg" alt="" width="72" height="72">
+  <h1>q</h1>
+  <p>private local qwen</p>
+  <input name="key" type="password" autocomplete="current-password" placeholder="web key" required autofocus>
+  <p id="wrong" class="wrong" hidden>That key didn't match.</p>
+  <button type="submit">Sign in</button>
+  <p class="hint">Show your key on your computer with <code>q --web-key</code></p>
+</form>
+<script src="/login.js"></script>
+</body></html>
