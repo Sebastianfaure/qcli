@@ -7,7 +7,7 @@
 
 ## Install on a new device
 
-Linux (x64/arm64) or macOS, with Python 3.9+:
+Linux (x64/arm64) or macOS, with Python 3.10+:
 
 ```sh
 git clone https://github.com/Sebastianfaure/qcli ~/projects/qcli
