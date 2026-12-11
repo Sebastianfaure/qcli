@@ -84,12 +84,19 @@ Answer `y`, `n`, or `a` (always for this session). Change which tools run withou
 
 ## Helper agents
 
-Helper agents work on a task in their own fresh context, behind the scenes, on the same model server. llama-server answers up to 4 requests at once, so agents run alongside your chat without loading a second copy of the model.
+Helper agents do work behind the scenes in fresh contexts, and split it up intelligently. A **lead** agent takes the goal and:
 
-- **The model delegates.** For big jobs that split into independent parts, such as reading and summarizing several files, the model can call `delegate` with up to 4 tasks. They run in parallel, and only their short reports come back, so your conversation's context stays small.
-- **You start one.** `/agent find every TODO in ~/projects/site and group them by file` starts an agent, and you keep chatting. The prompt shows `⧉1` while it works. When it finishes you get a one-line notice, and its report goes along with your next message so the model can use it. `/agents` lists them, `/agents 2` shows a full report, and `/agents stop 2` or `/agents stop all` stops them.
+1. **Scouts.** It looks up the files and folders the goal names directly, which takes milliseconds. Only if the goal names nothing concrete does the model look around with tools.
+2. **Plans.** The model writes a structured plan, and the JSON format is enforced. When the goal covers several separate items, such as files, folders, projects or questions, each item gets its own part, with small items grouped to fit 4 parts. Small or inseparable jobs aren't split. A part waits for earlier parts only when it truly needs their results. Any file the goal names but the plan forgot is added to a part.
+3. **Runs in waves.** Independent parts run in parallel. On the Arc GPU, 4 requests at once give about 2.3× the total throughput of one. Each agent is handed the files its part names, so it starts from the real contents instead of guessing. An agent that answers without having looked at anything is sent back once to check.
+4. **Combines.** The reports are merged into one answer that keeps every specific detail, using only what the agents found.
 
-Agents only get tools that need no approval: by default `read_file`, `list_dir` and `search_files`, plus MCP tools you marked `autoApprove`. Nobody is there to say yes, so they never write files or run commands. They think at `"agent_effort"` (default `low`, the fastest). Set `"agents": false` in `config.json` to turn them off. Answers slow down while agents run, because they share the GPU.
+Two ways to use it:
+
+- **The model delegates.** For big jobs, the model calls `delegate` with the goal, and the lead's reports come back for it to answer from.
+- **You start one.** `/agent review every script in ~/projects/qcli/remote and say which to run first` runs in the background while you keep chatting, and the prompt shows `⧉1`. When it finishes you get a notice, and the combined answer goes along with your next message. `/agents` lists teams and their parts, `/agents 2` shows the plan and report, and `/agents stop 2` or `/agents stop all` stops them.
+
+Agents only get tools that need no approval: by default `read_file`, `list_dir` and `search_files`, plus MCP tools marked `autoApprove`. They never write files or run commands. They think at `"agent_effort"` (default `low`). Set `"agents": false` to turn them off. Your chat slows down while agents run, because they share the GPU and its 32k-token context.
 
 ## Profiles
 

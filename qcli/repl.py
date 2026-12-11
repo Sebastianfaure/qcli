@@ -17,7 +17,7 @@ COMMANDS = {
     "/system": "[text]  show or set the system prompt",
     "/skills": "list skills",
     "/skill": "NAME [message]  use a skill for your next message",
-    "/agent": "TASK  start a helper agent in the background; keep chatting",
+    "/agent": "GOAL  agents plan, split and do it in the background; keep chatting",
     "/agents": "[N | stop N | stop all]  list helper agents, read a report, or stop them",
     "/mcp": "list MCP servers and their tools",
     "/tools": "[on|off]  list tools, or let the model use them or not",
@@ -217,10 +217,10 @@ class Repl:
                 raise ValueError("helper agents are off (tools are off, or \"agents\": false in config.json)")
             if not arg:
                 raise ValueError("usage: /agent TASK, e.g. /agent find every TODO in ~/projects/site and group them")
-            a = app.agents.start(arg)
+            a = app.agents.lead(arg)
             tools = ", ".join(sorted(t.name for t in app.agents.tools().values())) or "none"
-            ui.note(f"⧉ agent {a.num} started. Keep chatting; you'll see when it's done. "
-                    f"{ui.MUTED}(tools: {tools}){ui.RESET}", ui.ACCENT)
+            ui.note(f"⧉ agent {a.num} started: it plans, splits the work if that helps, and reports back. "
+                    f"Keep chatting. {ui.MUTED}(tools: {tools}){ui.RESET}", ui.ACCENT)
         elif cmd == "/agents":
             self._agents_cmd(arg)
         elif cmd in ("/voice", "/v"):
@@ -354,19 +354,33 @@ class Repl:
             ui.note(f"⧉ agent {a.num} · {a.status} · {a.secs:.0f}s · {a.tokens} tokens · {a.tool_calls} tool calls",
                     ui.ACCENT)
             ui.note(f"{ui.MUTED}task: {a.task}{ui.RESET}")
-            if a.status == "running":
+            if a.plan and a.plan["split"]:
+                for c in a.children:
+                    ui.note(f"  {ui.MUTED}part {c.num}: {c.status}, {c.secs:.0f}s · {c.task[:70]}{ui.RESET}")
+            elif a.plan:
+                ui.note(f"  {ui.MUTED}not split: {a.plan['reason'] or 'one agent did it'}{ui.RESET}")
+            if a.live:
                 ui.note(f"working: {a.activity}…", ui.MUTED)
             else:
                 print(a.report or "(no report)")
             return
         if not agents.all:
-            ui.note("no helper agents yet. Start one with /agent TASK")
+            ui.note("no helper agents yet. Start one with /agent GOAL")
             return
         for a in agents.all:
-            task = a.task if len(a.task) <= 60 else a.task[:57] + "…"
-            state = f"{a.activity}…" if a.status == "running" else a.status
-            kind = "" if a.background else f" {ui.MUTED}(delegated){ui.RESET}"
-            ui.note(f"  {a.num:>2}  {state:<14} {a.secs:>4.0f}s  {task}{kind}")
+            if a.parent:
+                continue
+            self._agent_line(a, "")
+            for c in a.children:
+                self._agent_line(c, "   └ ")
+
+    @staticmethod
+    def _agent_line(a, indent):
+        room = 58 - len(indent)
+        task = a.task if len(a.task) <= room else a.task[:room - 1] + "…"
+        state = f"{a.activity}…" if a.live else a.status
+        kind = "" if a.background or a.parent else f" {ui.MUTED}(delegated){ui.RESET}"
+        ui.note(f"  {a.num:>2}  {indent}{state[:18]:<18} {a.secs:>4.0f}s  {task}{kind}")
 
     def _auto_flag(self, t):
         return f" {ui.GOOD}auto{ui.RESET}" if t.auto or t.qname in self.app.toolbox.always else ""

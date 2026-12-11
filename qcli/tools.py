@@ -62,9 +62,11 @@ class Toolbox:
                          "needs information or an action you cannot get otherwise (for example the "
                          "contents of a file, or running a program). Never use a tool just to print text.")
         if self.agents is not None:
-            parts.append("For big jobs that split into independent parts (for example reading and "
-                         "summarizing several files), you can call delegate to have helper agents do the "
-                         "parts in parallel; they only read. Don't delegate simple questions.")
+            parts.append("For big jobs that need a lot of reading or several separate investigations "
+                         "(for example reviewing a folder of files, or comparing several projects), call "
+                         "delegate with the goal: helper agents split it up and work in parallel, and you "
+                         "get their reports to answer from. Answer only from what the reports say. "
+                         "They only read. Don't delegate simple questions.")
         if self.skills:
             lines = "\n".join(f"- {s.name}: {s.description}" for s in self.skills.values())
             parts.append("You have skills: packaged instructions for particular tasks. Only when a request "
@@ -109,28 +111,64 @@ class Toolbox:
 
     def _delegate(self, args):
         from .agents import MAX_PARALLEL, report_text
-        tasks = [t for t in (args.get("tasks") or []) if isinstance(t, str) and t.strip()][:MAX_PARALLEL]
-        if not tasks:
-            return "error: give delegate a list of tasks"
-        for i, t in enumerate(tasks):
-            short = t if len(t) <= 70 else t[:67] + "…"
-            ui.note(f"  ⧉ agent: {short}", ui.ACCENT)
+        goal = str(args.get("goal") or "").strip()
+        tasks = []  # always plan: models split better after looking around than up front
+        if not goal and not tasks:
+            return "error: give delegate a goal"
         spin = ui.Spinner()
-        spin.start(f"{len(tasks)} agent{'s' if len(tasks) > 1 else ''} working…", ui.ACCENT)
+        shown = {"plan": False}
+
+        def show_plan(lead):
+            from .agents import waves
+            plan = lead.plan
+            spin.stop()
+            if not plan["split"]:
+                ui.note(f"  ⧉ lead: one agent will do it{(' (' + plan['reason'] + ')') if plan['reason'] else ''}",
+                        ui.ACCENT)
+            else:
+                w = waves(plan["parts"])
+                rounds = max(w) + 1
+                ui.note(f"  ⧉ plan: {len(plan['parts'])} parts"
+                        + (f" in {rounds} waves" if rounds > 1 else ", all in parallel"), ui.ACCENT)
+                for i, part in enumerate(plan["parts"]):
+                    t = part["task"] if len(part["task"]) <= 70 else part["task"][:67] + "…"
+                    after = f" {ui.MUTED}(after {', '.join(str(d + 1) for d in part['depends_on'])}){ui.RESET}" \
+                        if part["depends_on"] else ""
+                    ui.note(f"    {i + 1}. {t}{after}", ui.ACCENT)
+            spin.start("agents working…", ui.ACCENT)
 
         def progress(batch):
-            live = [a for a in batch if a.status == "running"]
-            acts = ", ".join(sorted({a.activity for a in live}))
-            spin.update(f"{len(live)}/{len(batch)} agents working… {acts} · {max(a.secs for a in batch):.0f}s")
+            lead = batch[0] if batch[0].kind == "lead" else None
+            if lead and lead.plan and not shown["plan"]:
+                shown["plan"] = True
+                show_plan(lead)
+            if lead and not lead.children:
+                spin.update(f"lead: {lead.activity}… {lead.secs:.0f}s")
+                return
+            group = lead.children if lead else batch
+            done = sum(1 for a in group if not a.live)
+            acts = ", ".join(sorted({a.activity for a in group if a.live})) or "finishing"
+            spin.update(f"{done}/{len(group)} parts done · {acts} · {max(a.secs for a in [*batch, *group]):.0f}s")
+
+        if tasks:
+            for t in tasks:
+                ui.note(f"  ⧉ agent: {t if len(t) <= 70 else t[:67] + '…'}", ui.ACCENT)
+        spin.start("lead: looking around…" if not tasks else f"{len(tasks)} agents working…", ui.ACCENT)
         try:
-            batch = self.agents.run_batch(tasks, progress)
+            if tasks:
+                group = self.agents.run_batch(tasks, progress)
+                result = report_text(group, goal=goal or None)
+            else:
+                lead = self.agents.run_lead(goal, progress)
+                group = lead.children or [lead]
+                result = lead.report if lead.status == "done" else f"error: the agents {lead.status}: {lead.report}"
         finally:
             spin.stop()
-        for a in batch:
+        for a in group:
             mark = "✓" if a.status == "done" else "✗"
             ui.note(f"  {mark} agent {a.num} {a.status} {ui.MUTED}({a.secs:.0f}s, {a.tokens} tokens, "
-                    f"{a.tool_calls} tool calls)", ui.ACCENT if a.status == "done" else ui.ERR)
-        return report_text(batch)
+                    f"{a.tool_calls} tool calls){ui.RESET}", ui.ACCENT if a.status == "done" else ui.ERR)
+        return result
 
     def _approve(self, tool, args):
         if tool.auto or tool.qname in self.always:

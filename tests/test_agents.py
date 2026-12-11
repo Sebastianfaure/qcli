@@ -1,3 +1,4 @@
+import json
 import threading
 import time
 import unittest
@@ -5,7 +6,7 @@ from unittest import mock
 
 import _setup  # noqa: F401
 from qcli import agents
-from qcli.agents import Agent, Agents, report_text
+from qcli.agents import Agent, Agents, clean_plan, report_text, waves
 from qcli.server import Connection
 from qcli.tools import Toolbox
 
@@ -34,11 +35,12 @@ class AgentsTest(unittest.TestCase):
         self.shell = FakeTool("run_shell", False)
         self.box = Toolbox({}, [], [self.read, self.shell])
         self.m = Agents(lambda: Connection(), self.box, "low", max_rounds=5)
+        self.m.nudge = False
 
     def script(self, *replies, seen=None):
         it = iter(replies)
 
-        def complete(agent, messages, specs):
+        def complete(agent, messages, specs, think=None, fmt=None):
             if seen is not None:
                 seen.append(([s["function"]["name"] for s in specs], list(messages)))
             r = next(it)
@@ -119,12 +121,13 @@ class AgentsTest(unittest.TestCase):
             return {"role": "assistant", "content": f"report for {agent.task}"}
         with self.script(work, work, work):
             self.box.agents = self.m
-            out = self.box.call("delegate", '{"tasks": ["a", "b", "c"]}')
+            out = report_text(self.m.run_batch(["a", "b", "c"]))
         self.assertEqual(peak[0], 3)
         for t in ("a", "b", "c"):
             self.assertIn(f"report for {t}", out)
         self.assertEqual(self.m.take_finished(), [])   # delegated results aren't background notices
         self.assertIn("delegate", [s["function"]["name"] for s in self.box.specs()])
+        self.assertNotIn("tasks", agents.DELEGATE_SPEC["function"]["parameters"]["properties"])
 
     def test_report_text(self):
         a = Agent(3, "count files", self.m, True)
@@ -134,9 +137,119 @@ class AgentsTest(unittest.TestCase):
         self.assertIn("Task: count files", txt)
         self.assertIn("7 files", txt)
 
+    def test_clean_plan(self):
+        raw = json.dumps({"split": True, "reason": "r", "parts": [
+            {"task": "a", "depends_on": [2, 5]},          # forward/out of range: dropped
+            {"task": " ", "depends_on": []},              # empty: dropped
+            {"task": "b", "depends_on": [1, 1]},
+            {"task": "c", "depends_on": [1, 2]}]})
+        plan = clean_plan(raw)
+        self.assertEqual([p["task"] for p in plan["parts"]], ["a", "b", "c"])
+        self.assertEqual([p["depends_on"] for p in plan["parts"]], [[], [0], [0, 1]])
+        self.assertEqual(waves(plan["parts"]), [0, 1, 2])
+        self.assertFalse(clean_plan("not json")["split"])
+        one = clean_plan(json.dumps({"split": True, "reason": "", "parts": [{"task": "x", "depends_on": []}]}))
+        self.assertFalse(one["split"])                    # one part isn't a split
+
+    def plan(self, parts, split=True):
+        return {"role": "assistant", "content": json.dumps({"split": split, "reason": "because", "parts": parts})}
+
+    def test_lead_splits_runs_waves_and_combines(self):
+        seen = []
+
+        def by_task(agent):
+            last = seen[-1][1][-1]["content"]
+            if "Combine" in seen[-1][1][0]["content"]:
+                return {"role": "assistant", "content": "combined answer"}
+            if "Your task: write summary" in last:
+                assert "report A" in last and "report B" in last, last   # dependency results given
+                return {"role": "assistant", "content": "summary done"}
+            return {"role": "assistant", "content": "report A" if "read a" in last else "report B"}
+        parts = [{"task": "read a", "depends_on": []}, {"task": "read b", "depends_on": []},
+                 {"task": "write summary", "depends_on": [1, 2]}]
+        with self.script({"role": "assistant", "content": "ready to plan"}, self.plan(parts),
+                         by_task, by_task, by_task, by_task, seen=seen):
+            lead = self.m.lead("summarize a and b")
+            lead.thread.join(10)
+            for c in lead.children:
+                c.thread.join(10)
+        self.assertEqual(lead.status, "done", lead.report)
+        self.assertEqual(lead.report, "combined answer")
+        self.assertEqual([c.task for c in lead.children], ["read a", "read b", "write summary"])
+        self.assertTrue(all(c.status == "done" for c in lead.children))
+        self.assertEqual(self.m.running(), [])
+
+    def test_lead_without_split_does_it_alone(self):
+        with self.script({"role": "assistant", "content": "ready"}, self.plan([], split=False),
+                         {"role": "assistant", "content": "small answer"}):
+            lead = self.m.lead("what is in x?")
+            lead.thread.join(10)
+        self.assertEqual(lead.report, "small answer")
+        self.assertEqual(lead.children, [])
+
+    def test_delegate_goal_returns_reports(self):
+        parts = [{"task": "p1", "depends_on": []}, {"task": "p2", "depends_on": []}]
+        self.box.agents = self.m
+        with self.script({"role": "assistant", "content": "ready"}, self.plan(parts),
+                         {"role": "assistant", "content": "r-one"}, {"role": "assistant", "content": "r-two"}):
+            out = self.box.call("delegate", '{"goal": "do both"}')
+        self.assertIn("Goal: do both", out)
+        self.assertIn("r-one", out)
+        self.assertIn("r-two", out)
+
+    def test_unchecked_answer_is_sent_back_once(self):
+        self.m.nudge = True
+        seen = []
+        with self.script({"role": "assistant", "content": "guess"}, tool_call("read_file", '{"path": "x"}'),
+                         {"role": "assistant", "content": "checked: 42"}, seen=seen):
+            a = self.m.start("what does x say?")
+            self.wait(a)
+        self.assertEqual(a.report, "checked: 42")
+        self.assertIn("without looking anything up", seen[1][1][-1]["content"])
+
+    def test_named_files_are_handed_over(self):
+        import os
+        import tempfile
+        d = tempfile.mkdtemp()
+        with open(os.path.join(d, "notes.txt"), "w") as f:
+            f.write("the secret word is tulip")
+        seen = []
+        self.m.nudge = True
+        with self.script({"role": "assistant", "content": "tulip"}, seen=seen):
+            a = self.m.start(f"What word is in {d}/notes.txt?")
+            self.wait(a)
+        self.assertIn("the secret word is tulip", seen[0][1][1]["content"])
+        self.assertEqual(a.report, "tulip")           # no nudge: it had the file
+
+    def test_scout_finds_named_things(self):
+        import os
+        import tempfile
+        d = tempfile.mkdtemp()
+        os.mkdir(os.path.join(d, "sub"))
+        with open(os.path.join(d, "a.py"), "w") as f:
+            f.write("x = 1\n")
+        found, bases = agents.scout(f"review a.py and sub in {d}, then report")
+        self.assertEqual(bases, [d])
+        self.assertIn(os.path.join(d, "a.py"), found)
+        self.assertIn(os.path.join(d, "sub") + "/", found)
+        self.assertEqual(agents.find_paths("say hello, then stop."), [])
+
+    def test_cover_adds_dropped_files(self):
+        import os
+        import tempfile
+        d = tempfile.mkdtemp()
+        for n in ("a.py", "b.py", "c.py"):
+            open(os.path.join(d, n), "w").close()
+        plan = clean_plan(json.dumps({"reason": "", "parts": [
+            {"task": f"explain {d}/a.py", "depends_on": []}, {"task": "explain b.py", "depends_on": []}]}))
+        named = [os.path.join(d, n) for n in ("a.py", "b.py", "c.py")]
+        agents.cover(plan, named)
+        tasks = " ".join(p["task"] for p in plan["parts"])
+        self.assertIn(f"{d}/c.py", tasks)
+        self.assertEqual(tasks.count("a.py"), 1)
+
     def test_limits(self):
-        self.assertLessEqual(agents.DELEGATE_SPEC["function"]["parameters"]["properties"]["tasks"]["maxItems"],
-                             agents.MAX_PARALLEL)
+        self.assertLessEqual(agents.PLAN_SCHEMA["properties"]["parts"]["maxItems"], agents.MAX_PARTS)
 
 
 if __name__ == "__main__":

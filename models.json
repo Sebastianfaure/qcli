@@ -5,7 +5,7 @@
     "file": "Huihui-Qwen3.5-4B-abliterated.Q4_K_M.gguf",
     "sha256": "423f10b6ec2d99c3378143d7cd3b80eb4887b3ed92103103ac59173b404f4f7c",
     "size_gb": 2.7,
-    "ctx": 16384
+    "ctx": 32768
   },
   "small": {
     "name": "Qwen3.5 9B uncensored (Huihui abliterated, Q4_K_M)",
