@@ -16,6 +16,8 @@
   "history": false,
   "markdown": true,
   "auto_compact": true,
+  "agents": true,
+  "agent_effort": "low",
   "voice_model": "small",
   "voice_language": null
 }

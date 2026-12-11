@@ -10,6 +10,7 @@ from . import attach, builtin, voice, config, hardware, installer, mcp, server, 
 from .chat import EFFORTS, Session
 from .history import History, HistoryError
 from .tools import Toolbox
+from .agents import Agents
 
 
 def plural(n, word):
@@ -26,6 +27,7 @@ class App:
         self.toolbox = None
         self.history = History(False)
         self.transcriber = None
+        self.agents = None
 
     def dictate(self):
         if self.transcriber is None:
@@ -275,6 +277,9 @@ def main():
         app.key = model_key
         app.toolbox = Toolbox(found, mcps, builtins)
         app.toolbox.limit_skills(prof.get("skills"))
+        if st["agents"] and not no_tools:
+            app.agents = Agents(lambda: app.server, app.toolbox, st["agent_effort"], st["max_tool_rounds"])
+            app.toolbox.agents = app.agents
         app.session = Session(app.server, app.toolbox, pick("effort"), bool(pick("think", "show_thinking")),
                               pick("system") or "", st["max_tool_rounds"],
                               stats=ui.TTY, markdown=st["markdown"], auto_compact=st["auto_compact"],
@@ -327,6 +332,8 @@ def main():
         ui.err(str(e))
         sys.exit(1)
     finally:
+        if app.agents:
+            app.agents.stop_all()
         if app.transcriber:
             app.transcriber.close()
         if isinstance(app.server, server.Server):

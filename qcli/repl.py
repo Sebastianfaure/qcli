@@ -17,6 +17,8 @@ COMMANDS = {
     "/system": "[text]  show or set the system prompt",
     "/skills": "list skills",
     "/skill": "NAME [message]  use a skill for your next message",
+    "/agent": "TASK  start a helper agent in the background; keep chatting",
+    "/agents": "[N | stop N | stop all]  list helper agents, read a report, or stop them",
     "/mcp": "list MCP servers and their tools",
     "/tools": "[on|off]  list tools, or let the model use them or not",
     "/copy": "copy the last answer to the clipboard",
@@ -36,7 +38,8 @@ class Repl:
         self.pending_skill = None
         self.pending_files = list(app.args.file or [])
         self._typed = []  # (visible prompt length, text) of the lines just entered
-        self.prefill = ""  # text to put in the next prompt (dictation lands here for editing)
+        self.prefill = ""
+        self.reports = []  # finished background agents whose reports go with your next message  # text to put in the next prompt (dictation lands here for editing)
         readline.set_auto_history(True)
         readline.set_completer_delims(" \t\n")
         readline.set_completer(self._complete)
@@ -72,7 +75,9 @@ class Repl:
         if self.s.n_ctx and self.s.ctx_used:
             ctx = f" {human(self.s.ctx_used)}/{human(self.s.n_ctx)}"
         prof = f"{self.app.profile}·" if self.app.profile else ""
-        return f"{prof}{self.app.key}·{self.s.effort}{ctx}"
+        busy = len(self.app.agents.running()) if self.app.agents else 0
+        agents = f" ⧉{busy}" if busy else ""
+        return f"{prof}{self.app.key}·{self.s.effort}{ctx}{agents}"
 
     def prompt(self):
         tag = self._prompt_text()
@@ -82,7 +87,20 @@ class Repl:
                                   f"\001{ui.RESET}\002 ")
         return len(visible), visible
 
+    def _agent_notices(self):
+        if not self.app.agents:
+            return
+        for a in self.app.agents.take_finished():
+            self.reports.append(a)
+            first = (a.report or "").strip().splitlines()[0] if (a.report or "").strip() else "(no report)"
+            first = first.replace("**", "").replace("`", "").lstrip("#> ").strip()
+            first = first if len(first) <= 90 else first[:87] + "…"
+            color = ui.ACCENT if a.status == "done" else ui.ERR
+            ui.note(f"⧉ agent {a.num} {a.status} in {a.secs:.0f}s: {ui.RESET}{first}", color)
+            ui.note(f"  {ui.MUTED}full report: /agents {a.num} · it goes with your next message{ui.RESET}")
+
     def read(self):
+        self._agent_notices()
         n, p = self.prompt()
         text, self.prefill = self.prefill, ""
         if text and self.libedit:
@@ -164,6 +182,12 @@ class Repl:
             ui.note(f"  ◆ skill: {skill.name}", ui.SKILL)
             text = (f"Follow this skill for my request.\n\n{skills_mod.load(skill)}\n\n"
                     f"---\n\nMy request: {text}")
+        self._agent_notices()
+        if self.reports:
+            from .agents import report_text
+            text = (f"(Background helper agents I started have finished; their reports are below for "
+                    f"context.)\n\n{report_text(self.reports)}\n\n---\n\n{text}")
+            self.reports = []
         try:
             self.s.ask(text)
         except Exception as e:
@@ -188,6 +212,17 @@ class Repl:
             desc = "no thinking" if not think else ("unlimited thinking" if budget < 0
                                                      else f"thinks up to {budget} tokens")
             ui.note(f"effort: {s.effort} ({desc})")
+        elif cmd == "/agent":
+            if not app.agents:
+                raise ValueError("helper agents are off (tools are off, or \"agents\": false in config.json)")
+            if not arg:
+                raise ValueError("usage: /agent TASK, e.g. /agent find every TODO in ~/projects/site and group them")
+            a = app.agents.start(arg)
+            tools = ", ".join(sorted(t.name for t in app.agents.tools().values())) or "none"
+            ui.note(f"⧉ agent {a.num} started. Keep chatting; you'll see when it's done. "
+                    f"{ui.MUTED}(tools: {tools}){ui.RESET}", ui.ACCENT)
+        elif cmd == "/agents":
+            self._agents_cmd(arg)
         elif cmd in ("/voice", "/v"):
             text = app.dictate()
             if text:
@@ -297,6 +332,41 @@ class Repl:
             ui.note(f"loaded {len(s.history)} messages")
         else:
             raise ValueError(f"unknown command {cmd} (see /help)")
+
+    def _agents_cmd(self, arg):
+        agents = self.app.agents
+        if not agents:
+            raise ValueError("helper agents are off")
+        self._agent_notices()
+        words = arg.split()
+        if words[:1] == ["stop"]:
+            target = words[1] if len(words) > 1 else "all"
+            todo = agents.running() if target == "all" else [agents.get(int(target))] if target.isdigit() else []
+            todo = [a for a in todo if a and a.status == "running"]
+            for a in todo:
+                a.stop()
+            ui.note(f"stopping {', '.join(str(a.num) for a in todo)}" if todo else "nothing to stop")
+            return
+        if words and words[0].isdigit():
+            a = agents.get(int(words[0]))
+            if not a:
+                raise ValueError(f"no agent {words[0]}")
+            ui.note(f"⧉ agent {a.num} · {a.status} · {a.secs:.0f}s · {a.tokens} tokens · {a.tool_calls} tool calls",
+                    ui.ACCENT)
+            ui.note(f"{ui.MUTED}task: {a.task}{ui.RESET}")
+            if a.status == "running":
+                ui.note(f"working: {a.activity}…", ui.MUTED)
+            else:
+                print(a.report or "(no report)")
+            return
+        if not agents.all:
+            ui.note("no helper agents yet. Start one with /agent TASK")
+            return
+        for a in agents.all:
+            task = a.task if len(a.task) <= 60 else a.task[:57] + "…"
+            state = f"{a.activity}…" if a.status == "running" else a.status
+            kind = "" if a.background else f" {ui.MUTED}(delegated){ui.RESET}"
+            ui.note(f"  {a.num:>2}  {state:<14} {a.secs:>4.0f}s  {task}{kind}")
 
     def _auto_flag(self, t):
         return f" {ui.GOOD}auto{ui.RESET}" if t.auto or t.qname in self.app.toolbox.always else ""

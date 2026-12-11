@@ -51,6 +51,7 @@ In a chat, `@path` attaches a file or folder, and Tab completes paths. Type `"""
 | `/effort low\|medium\|high\|max` | how hard the model thinks |
 | `/think` | show or hide the model's reasoning |
 | `/voice` or Ctrl-Space | dictate a message; Enter stops recording |
+| `/agent TASK`, `/agents` | start a helper agent in the background; list, read or stop them |
 | `/model NAME`, `/profile NAME` | switch model or profile and keep the conversation |
 | `/skills`, `/skill NAME [msg]` | list skills, or force one for your next message |
 | `/tools [on\|off]`, `/mcp` | list tools and turn them on or off, or list MCP tools |
@@ -80,6 +81,15 @@ Built-in tools work in the folder you start `q` from:
 | `write_file`, `edit_file` (shows the diff), `run_shell` (shows the command) | yes |
 
 Answer `y`, `n`, or `a` (always for this session). Change which tools run without asking with `auto_approve` in `config.json`, or turn built-in tools off with `"builtin_tools": false`. `--no-tools` turns off all tools for one run.
+
+## Helper agents
+
+Helper agents work on a task in their own fresh context, behind the scenes, on the same model server. llama-server answers up to 4 requests at once, so agents run alongside your chat without loading a second copy of the model.
+
+- **The model delegates.** For big jobs that split into independent parts, such as reading and summarizing several files, the model can call `delegate` with up to 4 tasks. They run in parallel, and only their short reports come back, so your conversation's context stays small.
+- **You start one.** `/agent find every TODO in ~/projects/site and group them by file` starts an agent, and you keep chatting. The prompt shows `⧉1` while it works. When it finishes you get a one-line notice, and its report goes along with your next message so the model can use it. `/agents` lists them, `/agents 2` shows a full report, and `/agents stop 2` or `/agents stop all` stops them.
+
+Agents only get tools that need no approval: by default `read_file`, `list_dir` and `search_files`, plus MCP tools you marked `autoApprove`. Nobody is there to say yes, so they never write files or run commands. They think at `"agent_effort"` (default `low`, the fastest). Set `"agents": false` in `config.json` to turn them off. Answers slow down while agents run, because they share the GPU.
 
 ## Profiles
 
