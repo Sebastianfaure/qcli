@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="q logo">
+  <defs>
+    <radialGradient id="bg" cx="0.28" cy="0.22" r="0.95">
+      <stop offset="0" stop-color="#16233a"/>
+      <stop offset="0.6" stop-color="#0c1424"/>
+      <stop offset="1" stop-color="#060a12"/>
+    </radialGradient>
+    <linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="110" y1="100" x2="380" y2="420">
+      <stop offset="0" stop-color="#e0f2fe"/>
+      <stop offset="0.45" stop-color="#7dd3fc"/>
+      <stop offset="0.8" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#0ea5e9"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="28"/>
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+
+  <!-- soft glow behind the letter -->
+  <g opacity="0.45" filter="url(#glow)">
+    <circle cx="228" cy="212" r="118" fill="none" stroke="url(#ink)" stroke-width="44"/>
+  </g>
+
+  <!-- the q: bowl + descender -->
+  <circle cx="228" cy="212" r="108" fill="none" stroke="url(#ink)" stroke-width="44"/>
+  <path d="M336 104 a22 22 0 0 1 22 22 V392 q0 24 24 24 h18 a22 22 0 0 1 0 44 h-18 q-68 0 -68 -68 V126 a22 22 0 0 1 22 -22 z" fill="url(#ink)"/>
+</svg>

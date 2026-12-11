@@ -28,33 +28,34 @@ def bg(r, g, b):
 
 
 RESET, BOLD, DIM, ITALIC = _sgr("0"), _sgr("1"), _sgr("2"), _sgr("3")
-ACCENT = rgb(129, 140, 248)     # indigo: prompt, commands
+ACCENT = rgb(56, 189, 248)      # sky: prompt, commands
 GOOD = rgb(52, 211, 153)        # green: success
 WARN = rgb(251, 191, 36)        # amber: tool calls, approvals
 ERR = rgb(248, 113, 113)        # red: errors
 THINK = rgb(167, 139, 250)      # violet: thinking
 SKILL = rgb(232, 121, 249)      # pink: skills
 MUTED = rgb(100, 116, 139)      # slate: stats
-SEP = rgb(76, 70, 130)          # separator line
-USER_BG = bg(42, 40, 66)        # your message
-USER_FG = rgb(237, 233, 254)
-USER_MARK = rgb(167, 139, 250)
+SEP = rgb(37, 72, 105)          # separator line
+USER_BG = bg(17, 32, 51)        # your message
+USER_FG = rgb(224, 242, 254)
+USER_MARK = rgb(125, 211, 252)
 
-# The logo: a terminal chevron, a q, and a cursor under its stem (assets/logo.svg).
-LOGO_CHEVRON = rgb(56, 189, 248)
-LOGO_Q = rgb(226, 232, 240)
-LOGO = [  # (chevron part, q part)
-    ("        ", "             "),
-    ("██▄     ", "  ▄██████▄ ██"),
-    (" ▀██▄   ", " ██▀    ▀████"),
-    ("   ▀██▄ ", " ██        ██"),
-    ("   ▄██▀ ", " ██        ██"),
-    (" ▄██▀   ", " ██▄    ▄████"),
-    ("██▀     ", "  ▀██████▀ ██"),
-    ("        ", "           ██"),
-    ("        ", "         ▄▄▄▄▄"),  # the cursor
+# The logo: an ice-blue q (assets/logo.svg), shaded top to bottom like the icon's gradient.
+LOGO_CHEVRON = ACCENT  # accent for meters and spinners
+LOGO = [
+    "  ▄██████▄ ██",
+    " ██▀    ▀████",
+    " ██        ██",
+    " ██        ██",
+    " ██        ██",
+    " ██▄    ▄████",
+    "  ▀██████▀ ██",
+    "           ██▄▄▄",
+    "            ▀▀▀▀",
 ]
-LOGO_WIDTH = 8 + 14
+_ICE = [(224, 242, 254), (186, 230, 253), (147, 216, 252), (125, 211, 252), (96, 200, 250),
+        (56, 189, 248), (34, 175, 240), (14, 165, 233), (2, 132, 199)]
+LOGO_WIDTH = max(len(r) for r in LOGO) + 2
 
 
 _lock = threading.Lock()
@@ -71,10 +72,9 @@ def write(s):
 
 
 def banner(info):
-    for i, (chev, q) in enumerate(LOGO):
+    for i, row in enumerate(LOGO):
         line = info[i] if i < len(info) else ""
-        qcolor = LOGO_CHEVRON if i == len(LOGO) - 1 else LOGO_Q
-        art = f"{LOGO_CHEVRON}{BOLD}{chev}{RESET}{qcolor}{BOLD}{q.ljust(LOGO_WIDTH - 8)}{RESET}"
+        art = f"{rgb(*_ICE[i])}{BOLD}{row.ljust(LOGO_WIDTH)}{RESET}"
         write(f"{art}   {line}\n")
     separator()
 
