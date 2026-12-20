@@ -1,7 +1,7 @@
 <p align="center"><img src="assets/logo.svg" width="160" alt="q"></p>
 
 <h1 align="center">q</h1>
-<p align="center">A private command line for uncensored Qwen models, running entirely on your own machine.</p>
+<p align="center">A private command line for open-weight Qwen models, running entirely on your own machine and tuned to its hardware.</p>
 
 `q` runs open-weight Qwen models with [llama.cpp](https://github.com/ggml-org/llama.cpp) on your CPU and GPUs. After setup it makes no network connections. The model server listens on a private UNIX socket (no TCP port, not even on localhost) and nothing you type is kept unless you turn on encrypted history.
 
@@ -22,8 +22,8 @@ Every download is checked against a pinned SHA-256 (`llamacpp.json`, `models.jso
 
 | name    | model                                      | size   | notes |
 |---------|--------------------------------------------|--------|-------|
-| `tiny`  | Qwen3.5 4B uncensored (Huihui abliterated)  | 2.7 GB | the default: fast, fits a 4 GB GPU |
-| `small` | Qwen3.5 9B uncensored (Huihui abliterated)  | 5.6 GB | smarter, slower (`q -m small`) |
+| `tiny`  | Qwen3.5 4B (Huihui abliterated)              | 2.7 GB | the default: fast, fits a 4 GB GPU |
+| `small` | Qwen3.5 9B (Huihui abliterated)              | 5.6 GB | smarter, slower (`q -m small`) |
 
 These are community "abliterated" builds, not official Qwen releases. Add your own GGUF models in `~/.config/qcli/models.json` using the same fields as `models.json`.
 
