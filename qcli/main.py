@@ -110,7 +110,7 @@ class App:
 
 def build_parser(st, models):
     ap = argparse.ArgumentParser(
-        prog="q", description="Private, local, uncensored Qwen. Nothing leaves this machine.",
+        prog="q", description="Private, local Qwen models on llama.cpp. Nothing leaves this machine.",
         epilog='examples:  q   |   q -e high   |   q "question"   |   cat file | q "summarize"   |   '
                'q -f a.py "explain"   |   q -p coder')
     ap.add_argument("prompt", nargs="*", help="one-shot prompt; leave out for a chat")
